@@ -4,7 +4,7 @@
   "name": "Bottles",
   "description": "Run and manage your Windows applications on Linux with Wine and Proton.",
   "version": "67.7",
-  "image": "ghcr.io/bottlesdevs/bottles@sha256:968c786c31f1e00517205cf29e56096aa704111797555c7c93010fc3d72fb07e",
+  "image": "ghcr.io/bottlesdevs/bottles@sha256:61c1f1b082c2fecf6d5d735f6c1de0da60f8bc73f15eb5247efd37eb7916154e",
   "binaries": [
     "/usr/bin/bottles",
     "/usr/bin/bottles-cli"
