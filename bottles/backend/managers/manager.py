@@ -140,6 +140,7 @@ class Manager(metaclass=Singleton):
         g_settings: Any = None,
         check_connection: bool = True,
         is_cli: bool = False,
+        connection: ConnectionUtils | None = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -153,7 +154,7 @@ class Manager(metaclass=Singleton):
         # component catalog empty and made bottle creation fail when nothing was
         # cached locally. Honor the actual force-offline setting instead, so the
         # CLI can fetch and install components just like the GUI.
-        self.utils_conn = ConnectionUtils(
+        self.utils_conn = connection if connection is not None else ConnectionUtils(
             force_offline=self.settings.get_boolean("force-offline")
         )
         self.data_mgr = DataManager()
@@ -175,7 +176,9 @@ class Manager(metaclass=Singleton):
         self._umu_installation: Optional[UmuInstallation] = None
         self._umu_probe_complete = False
         self.umu_error = ""
-        _offline = True
+        _offline = not (
+            connection is not None and connection.do_check_connection and connection.status
+        )
 
         if check_connection and not self.utils_conn.force_offline:
             _offline = not self.utils_conn.check_connection()
@@ -804,13 +807,20 @@ class Manager(metaclass=Singleton):
         saved = config.Uninstallers.get(dependency)
         names = Uninstaller.get_dependency_names(saved, metadata)
         recorded = bool(Uninstaller.get_names(saved))
-        if not names:
+        removed = [dependency]
+        if not names and Uninstaller.can_remove_dependency(saved, metadata):
+            result = self.dependency_manager.remove_fonts(config, dependency)
+            if not result.ok:
+                return result
+            removed = result.data
+        elif not names:
             return Result(
                 status=False,
                 message=f"No uninstaller is available for {dependency}.",
             )
 
         uninstaller = Uninstaller(config)
+        missing = []
         for name in names:
             result = (
                 uninstaller.from_name(name)
@@ -818,26 +828,67 @@ class Manager(metaclass=Singleton):
                 else uninstaller.from_name(name, require_exact=True)
             )
             if not result.ok:
+                if isinstance(result.data, dict) and result.data.get("missing"):
+                    missing.append(result)
+                    continue
                 return Result(
                     False,
                     message=result.message or f"Failed to uninstall {name}.",
                 )
+        if missing and len(missing) == len(names):
+            return Result(False, message=missing[0].message)
 
         # remove dependency from bottle configuration
-        if dependency in config.Installed_Dependencies:
-            config.Installed_Dependencies.remove(dependency)
+        for name in removed:
+            if name in config.Installed_Dependencies:
+                config.Installed_Dependencies.remove(name)
 
         self.update_config(
             config, key="Installed_Dependencies", value=config.Installed_Dependencies
         )
-        self.update_config(
-            config,
-            key=dependency,
-            value=None,
-            scope="Uninstallers",
-            remove=True,
-        )
+        for name in removed:
+            if name in config.Uninstallers:
+                self.update_config(
+                    config,
+                    key=name,
+                    value=None,
+                    scope="Uninstallers",
+                    remove=True,
+                )
         return Result(status=True, data={"removed": True})
+
+    def apply_bottle_template(self, config: BottleConfig, environment: str) -> Result:
+        if config.Environment not in ("Application", "Custom", "Gaming"):
+            return Result(False, message=_("This bottle cannot change its template."))
+
+        template = Samples.environments.get(environment.lower())
+        if template is None:
+            return Result(False, message=_("Unknown bottle template."))
+        missing = [
+            name for name in template["Installed_Dependencies"]
+            if name not in config.Installed_Dependencies
+        ]
+        unavailable = [name for name in missing if name not in self.supported_dependencies]
+        if unavailable:
+            return Result(
+                False,
+                message=_("Dependencies are unavailable: {0}").format(", ".join(unavailable)),
+            )
+
+        for name in missing:
+            if name in config.Installed_Dependencies:
+                continue
+            result = self.dependency_manager.install(
+                config, [name, self.supported_dependencies[name]]
+            )
+            if not result.ok:
+                return result
+
+        previous = config.Environment
+        result = self.update_config(config, "Environment", environment.capitalize())
+        if not result.ok:
+            config.Environment = previous
+        return result
 
     def check_runners(self, install_latest: bool = True) -> bool:
         """
@@ -1260,7 +1311,7 @@ class Manager(metaclass=Singleton):
         if config is None:
             return []
 
-        cache_key = config.Name
+        cache_key = ManagerUtils.get_bottle_path(config)
         if not force_update and cache_key in self._programs_cache:
             return self._programs_cache[cache_key]
 
@@ -1442,6 +1493,7 @@ class Manager(metaclass=Singleton):
         # unmounted drive), so the user can be told instead of them silently
         # vanishing from the list
         unavailable = []
+        duplicates = []
 
         def process_bottle(bottle):
             _name = bottle
@@ -1564,6 +1616,8 @@ class Manager(metaclass=Singleton):
 
             if not self.reconcile_d7vk(config):
                 logging.warning(f"Could not reconcile D7VK for bottle {_name}.")
+            if config.Name in self.local_bottles:
+                duplicates.append(self.local_bottles[config.Name])
             self.local_bottles[config.Name] = config
 
             try:
@@ -1661,7 +1715,27 @@ class Manager(metaclass=Singleton):
             and not self.is_cli
         ):
             self.steam_manager.update_bottles()
-            self.local_bottles.update(self.steam_manager.list_prefixes())
+            for name, config in self.steam_manager.list_prefixes().items():
+                if name in self.local_bottles:
+                    duplicates.append(config)
+                else:
+                    self.local_bottles[name] = config
+
+        for config in duplicates:
+            label = f"{config.Name} ({ManagerUtils.get_bottle_path(config)})"
+            key = label
+            index = 2
+            while key in self.local_bottles:
+                key = f"{label} [{index}]"
+                index += 1
+            self.local_bottles[key] = config
+
+    def replace_loaded_bottle(self, config: BottleConfig, updated: BottleConfig):
+        prefix = ManagerUtils.get_bottle_path(config)
+        for key, current in self.local_bottles.items():
+            if ManagerUtils.get_bottle_path(current) == prefix:
+                self.local_bottles[key] = updated
+                break
 
     # Update parameters in bottle config
     def update_config(
@@ -1719,7 +1793,7 @@ class Manager(metaclass=Singleton):
         config.Update_Date = str(datetime.now())
 
         if scope == "External_Programs":
-            self._programs_cache.pop(config.Name, None)
+            self._programs_cache.pop(bottle_path, None)
 
         if config.Environment == "Steam":
             self.steam_manager.update_bottle(config)
@@ -2805,8 +2879,7 @@ class Manager(metaclass=Singleton):
         config.Parameters.dxvk = candidate.Parameters.dxvk
         config.Parameters.vkd3d = candidate.Parameters.vkd3d
         config.Update_Date = candidate.Update_Date
-        if config.Name in self.local_bottles:
-            self.local_bottles[config.Name] = config
+        self.replace_loaded_bottle(config, config)
         if config.Environment == "Steam":
             self.steam_manager.update_bottle(config)
         RegistryRuleManager.apply_rules(config, trigger="components")
@@ -2857,8 +2930,7 @@ class Manager(metaclass=Singleton):
         config.D7VK = candidate.D7VK
         config.Parameters.d7vk = candidate.Parameters.d7vk
         config.Update_Date = candidate.Update_Date
-        if candidate.Name in self.local_bottles:
-            self.local_bottles[candidate.Name] = config
+        self.replace_loaded_bottle(candidate, config)
         if config.Environment == "Steam":
             self.steam_manager.update_bottle(config)
         RegistryRuleManager.apply_rules(config, trigger="components")

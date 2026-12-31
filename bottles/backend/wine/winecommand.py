@@ -571,6 +571,7 @@ class WineCommand:
             proton_path = runner_path
             SteamUtils.sync_proton_vkd3d(runner_path, bottle, arch)
             SteamUtils.sync_proton_fonts(runner_path, bottle)
+            SteamUtils.sync_proton_icu(runner_path, bottle, arch)
             runner_path = SteamUtils.get_dist_directory(runner_path)
 
         # Clean some env variables which can cause trouble
@@ -992,8 +993,8 @@ class WineCommand:
                 )
                 if tracing_supported(config, runner):
                     runner = trace_command(config, runner, self.cwd)
-            command = f"{runner} {command}"
 
+        runtime_prefix = ""
         if params.use_steam_runtime:
             _rs = RuntimeManager.get_runtimes("steam")
             _picked = {}
@@ -1029,11 +1030,20 @@ class WineCommand:
                 entry_point = os.path.realpath(_picked["entry_point"])
                 self.steam_runtime_root = os.path.dirname(entry_point)
                 separator = "-- " if _picked["name"] != "scout" else ""
-                command = f"{entry_point} {separator}{command}"
+                if _picked["name"] != "scout":
+                    runner_bin = shlex.split(runner)[0] if runner else ""
+                    if runner_bin.startswith("/app/share/steam/compatibilitytools.d/"):
+                        runner = shlex.quote(f"/run/parent{runner_bin}")
+                runtime_prefix = f"{entry_point} {separator}"
             else:
                 logging.warning(
                     "Steam runtime was requested and found but there are no valid combinations"
                 )
+
+        if not return_steam_cmd and not return_clean_cmd:
+            command = f"{runner} {command}"
+        if runtime_prefix:
+            command = f"{runtime_prefix}{command}"
 
         if not self.minimal:
             if gamemode_available and params.gamemode:

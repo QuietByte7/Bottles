@@ -35,6 +35,8 @@
 
 Refer to the [Contributing](CONTRIBUTING.md) page.
 
+Help translate Bottles on [Weblate](https://hosted.weblate.org/projects/bottles/bottles/). Select your language to see its translation progress and suggest a translation. You can contribute without writing code.
+
 ## Building
 
 ⚠️ Be sure to backup all your data before testing experimental builds of Bottles!
@@ -45,7 +47,7 @@ Use the development manifest in this repository when working on Bottles. To buil
 
 1. Install [`org.flatpak.Builder`](https://github.com/flathub/org.flatpak.Builder) from Flathub
 2. Clone `https://github.com/bottlesdevs/Bottles.git` (or your fork)
-3. Run `flatpak run org.flatpak.Builder --install --install-deps-from=flathub --default-branch=master --force-clean build-dir build-aux/com.usebottles.bottles.Devel.json` in the terminal from the root of the repository (use `--user` if necessary)
+3. Run `flatpak run org.flatpak.Builder --install --install-deps-from=flathub --default-branch=master --force-clean build-dir build-aux/com.usebottles.bottles.Devel.json` on `x86_64` (or `build-aux/com.usebottles.bottles.Devel.aarch64.json` on `arm64`/`aarch64`) in the terminal from the root of the repository (use `--user` if necessary)
 4. Run `flatpak run com.usebottles.bottles.Devel` to launch it
 
 ### Release Flatpak
@@ -75,7 +77,7 @@ The `local` branch is installed alongside the Flathub branch. Both use the same 
 
 Since Bottles is primarily and officially distributed as a Flatpak, we only provide instructions to directly build it inside a Flatpak environment:
 
-1. Download and install the latest build of Bottles: [bottles-x86_64.zip](https://nightly.link/bottlesdevs/Bottles/workflows/build_flatpak/main/bottles-x86_64.zip). Unzip it, and run `flatpak install bottles.flatpak` (use `--user` if necessary)
+1. Download and install the latest build of Bottles: [bottles-x86_64.flatpak.zip](https://nightly.link/bottlesdevs/Bottles/workflows/build_flatpak/main/bottles-x86_64.flatpak.zip) (or [bottles-aarch64.flatpak.zip](https://nightly.link/bottlesdevs/Bottles/workflows/build_flatpak/main/bottles-aarch64.flatpak.zip) on arm64). Unzip it, and run `flatpak install bottles.flatpak` (use `--user` if necessary)
 2. Run `flatpak run -d --filesystem=$PWD --command=bash com.usebottles.bottles.Devel` from the root of the repository, followed by `./build-aux/install.sh`. This will build Bottles and install it under the `build/` directory.
 3. Run `./build/bin/bottles` to launch Bottles
 

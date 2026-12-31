@@ -38,7 +38,7 @@ class RepositoryManager:
     __repositories = {
         "components": {
             "sources": (
-                "https://raw.githubusercontent.com/bottlesdevs/components/d5d0a9ad226d80568ab92ef29c61211be57546e5/",
+                "https://raw.githubusercontent.com/bottlesdevs/components/a2365c72929a9ad0fdcd741ee51a84063f8490d5/",
                 "https://proxy.usebottles.com/repo/components/",
             ),
             "index": "",
@@ -46,7 +46,7 @@ class RepositoryManager:
         },
         "dependencies": {
             "sources": (
-                "https://raw.githubusercontent.com/bottlesdevs/dependencies/272b61ccdbf049128f5600f0fa5c1ecf176bc8ca/",
+                "https://raw.githubusercontent.com/bottlesdevs/dependencies/fc4bf5e6eb2a6e32aa5bb488f1fc27f1c925272a/",
                 "https://proxy.usebottles.com/repo/dependencies/",
             ),
             "index": "",
@@ -54,7 +54,7 @@ class RepositoryManager:
         },
         "installers": {
             "sources": (
-                "https://raw.githubusercontent.com/bottlesdevs/programs/c8255f2663c50aaa8b09bcf6e2e9397e1aa2bba3/",
+                "https://raw.githubusercontent.com/bottlesdevs/programs/11d6d1d25ca23c4099370aae96d4cf1c99cb533b/",
                 "https://proxy.usebottles.com/repo/programs/",
             ),
             "index": "",

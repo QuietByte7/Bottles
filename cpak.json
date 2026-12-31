@@ -3,8 +3,8 @@
   "manifest_version": "3.0",
   "name": "Bottles",
   "description": "Run and manage your Windows applications on Linux with Wine and Proton.",
-  "version": "67.11",
-  "image": "ghcr.io/bottlesdevs/bottles@sha256:259478728edad64cbf2128a9e37d88e4cabf9fae6e02e83ae3786ecd646181c7",
+  "version": "67.13",
+  "image": "ghcr.io/bottlesdevs/bottles@sha256:52ef0d48641c06bfb3863c035592683b7bffc399941c54a41bdab8ee456b63ef",
   "binaries": [
     "/usr/bin/bottles",
     "/usr/bin/bottles-cli"
